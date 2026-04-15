@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NBA Lottery Simulator</title>
+
+<style>
+  body {
+    font-family: Arial;
+    text-align: center;
+    background: #0b0c10;
+    color: white;
+  }
+
+  button {
+    padding: 12px 24px;
+    font-size: 18px;
+    background: #1d428a;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .board {
+    margin-top: 25px;
+    max-width: 520px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .pick {
+    display: flex;
+    align-items: center;
+    background: #1f2833;
+    margin: 6px 0;
+    padding: 10px;
+    border-radius: 6px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.4s ease;
+  }
+
+  .pick.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  img {
+    width: 40px;
+    margin-right: 10px;
+  }
+
+  .movement {
+    margin-left: auto;
+    font-weight: bold;
+  }
+
+  .up { color: #4caf50; }
+  .down { color: #f44336; }
+  .same { color: #aaa; }
+  a{
+    color: white;
+    text-decoration: none;
+  }
+    a:hover{
+        text-decoration: underline;
+    }  
+    a:visited{
+        color: white;
+    }
+</style>
+</head>
+
+<body>
+
+<a href="index.html" id="top">Resume</a> |
+<a href="tableau.html">Tableau</a> |
+<a href="scratch.html">Thunder Rebuild</a> |
+<a href="lotterysim.html">Draft Lottery Simulator</a><br><br>
+
+<h1>NBA Draft Lottery Simulator</h1>
+<button onclick="runLottery()">Run Lottery</button>
+
+<div class="board" id="board"></div>
+
+<script>
+// Your standings (worst → best)
+let baseTeams = [
+  { name: "Wizards", logo: "https://cdn.nba.com/logos/nba/1610612764/global/L/logo.svg" },
+  { name: "Pacers", logo: "https://cdn.nba.com/logos/nba/1610612754/global/L/logo.svg" },
+  { name: "Nets", logo: "https://cdn.nba.com/logos/nba/1610612751/global/L/logo.svg" },
+  { name: "Jazz", logo: "https://cdn.nba.com/logos/nba/1610612762/global/L/logo.svg" },
+  { name: "Kings", logo: "https://cdn.nba.com/logos/nba/1610612758/global/L/logo.svg" },
+  { name: "Grizzlies", logo: "https://cdn.nba.com/logos/nba/1610612763/global/L/logo.svg" },
+  { name: "Pelicans (to ATL)", logo: "https://cdn.nba.com/logos/nba/1610612740/global/L/logo.svg" },
+  { name: "Mavericks", logo: "https://cdn.nba.com/logos/nba/1610612742/global/L/logo.svg" },
+  { name: "Bulls", logo: "https://cdn.nba.com/logos/nba/1610612741/global/L/logo.svg" },
+  { name: "Bucks", logo: "https://cdn.nba.com/logos/nba/1610612749/global/L/logo.svg" },
+  { name: "Warriors", logo: "https://cdn.nba.com/logos/nba/1610612744/global/L/logo.svg" },
+  { name: "Clippers (to OKC)", logo: "https://cdn.nba.com/logos/nba/1610612746/global/L/logo.svg" },
+  { name: "Heat", logo: "https://cdn.nba.com/logos/nba/1610612748/global/L/logo.svg" },
+  { name: "Hornets", logo: "https://cdn.nba.com/logos/nba/1610612766/global/L/logo.svg" }
+];
+
+// Official NBA lottery odds by rank
+const odds = [14,14,14,12.5,10.5,9,7.5,6,4.5,3,2,1.5,1,0.5];
+
+// Assign odds + rank dynamically
+function prepareTeams() {
+  let teams = baseTeams.map((t, i) => ({
+    ...t,
+    odds: odds[i],
+    rank: i + 1
+  }));
+
+  // Handle tied records (random shuffle for tied slots)
+  // Jazz/Kings tie, Pelicans/Mavs tie
+  shuffleRange(teams, 3, 4); // Jazz/Kings
+  shuffleRange(teams, 6, 7); // Pelicans/Mavs
+
+  // Reassign ranks after tiebreak
+  teams.forEach((t, i) => t.rank = i + 1);
+
+  return teams;
+}
+
+function shuffleRange(arr, start, end) {
+  let slice = arr.slice(start, end + 1);
+  for (let i = slice.length - 1; i > 0; i--) {
+    let j = Math.floor(Math.random() * (i + 1));
+    [slice[i], slice[j]] = [slice[j], slice[i]];
+  }
+  for (let i = start; i <= end; i++) {
+    arr[i] = slice[i - start];
+  }
+}
+
+function weightedPick(pool) {
+  let total = pool.reduce((sum, t) => sum + t.odds, 0);
+  let rand = Math.random() * total;
+
+  for (let team of pool) {
+    if (rand < team.odds) return team;
+    rand -= team.odds;
+  }
+}
+
+function runLottery() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+
+  let teams = prepareTeams();
+  let pool = [...teams];
+  let order = [];
+
+  // Top 4 picks
+  for (let i = 0; i < 4; i++) {
+    let pick = weightedPick(pool);
+    order.push(pick);
+    pool = pool.filter(t => t !== pick);
+  }
+
+  // Remaining picks by rank
+  pool.sort((a, b) => a.rank - b.rank);
+  order = order.concat(pool);
+
+  // Reveal animation
+  order.forEach((team, index) => {
+    setTimeout(() => {
+      let newPick = index + 1;
+      let diff = team.rank - newPick;
+
+      let movement = "—";
+      let cls = "same";
+
+      if (diff > 0) {
+        movement = "↑ +" + diff;
+        cls = "up";
+      } else if (diff < 0) {
+        movement = "↓ " + diff;
+        cls = "down";
+      }
+
+      let div = document.createElement("div");
+      div.className = "pick";
+
+      div.innerHTML = `
+        <img src="${team.logo}">
+        <span>#${newPick} - ${team.name}</span>
+        <span class="movement ${cls}">${movement}</span>
+      `;
+
+      board.appendChild(div);
+      setTimeout(() => div.classList.add("show"), 50);
+
+    }, index * 450);
+  });
+}
+</script>
+
+</body>
+</html>
